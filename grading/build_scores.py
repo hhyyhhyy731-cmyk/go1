@@ -1,5 +1,6 @@
 """반별 채점 결과(grades_*.py)를 모아 엑셀 채점표를 만든다.
-usage: python3 grading/build_scores.py 통합사회_수행평가_채점표.xlsx
+usage: python3 grading/build_scores.py 출력.xlsx [반 ...]
+  반을 생략하면 grades_*.py 전체, 지정하면 그 반만 (예: 1-5 1-6 1-7)
 """
 import glob
 import importlib.util
@@ -167,16 +168,18 @@ def guide_sheet(wb):
     ws.column_dimensions['A'].width = 110
 
 
-def main(out):
+def main(out, classes=()):
     wb = Workbook()
     guide_sheet(wb)
     here = os.path.dirname(os.path.abspath(__file__))
     for path in sorted(glob.glob(os.path.join(here, 'grades_*.py')),
                        key=lambda p: [int(x) for x in os.path.basename(p)[7:-3].split('-')]):
+        if classes and os.path.basename(path)[7:-3] not in classes:
+            continue
         class_sheet(wb, load(path))
     wb.save(out)
     print('saved', out)
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])
