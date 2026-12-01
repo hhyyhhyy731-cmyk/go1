@@ -88,7 +88,7 @@ def class_sheet(wb, g):
         ws.cell(r, C_DCNT, f'=COUNTIF({L(C_D)}{r}:{L(C_D + D_N - 1)}{r},"O")')
         ws.cell(r, C_DSCORE, f'={L(C_DCNT)}{r}+4')            # 6개 10점 … 0개 4점
         ws.cell(r, C_TOTAL, f'=IF({L(C_SPECIAL)}{r}="장기결석",6,{L(C_PSCORE)}{r}+{L(C_DSCORE)}{r})')
-        reasons = [pm[k] for k in sorted(pm)] + [dm[k] for k in sorted(dm)]
+        reasons = [r for r in [pm[k] for k in sorted(pm)] + [dm[k] for k in sorted(dm)] if r]
         ws.cell(r, C_REASON, '\n'.join(reasons))
         ws.cell(r, C_NOTE, g.NOTE.get(no, ''))
         for col in range(1, C_NOTE + 1):
