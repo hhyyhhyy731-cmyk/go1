@@ -1,4 +1,4 @@
-"""사회 불평등 논술 수행평가 — 반별 채점(grades_ineq_*.py)을 한 시트로 모은 엑셀 채점표.
+"""사회 불평등 논술 수행평가 — 반별 채점(grades_ineq_*.py)을 반마다 한 시트로 만든 엑셀 채점표.
 usage: python3 grading/build_inequality.py 사회불평등_수행평가_채점표.xlsx
 
 점수: 기준 만족 개수 + 3 (7개 10점 … 1개 4점, 0개 3점) / 처리 '미제출' 3점, '장기결석' 2점
@@ -36,50 +36,87 @@ def load(path):
     return mod
 
 
-def main(out):
-    here = os.path.dirname(os.path.abspath(__file__))
-    classes = sorted((load(p) for p in glob.glob(os.path.join(here, 'grades_ineq_*.py'))), key=lambda m: m.CLASS)
-    wb = Workbook()
-    ws = wb.active
-    ws.title = '채점표'
+def cell(ws, r, j, v, bold=False, align=CENTER, bg=None):
+    c = ws.cell(r, j, v)
+    c.font, c.alignment, c.border = Font(name=FONT, size=10, bold=bold), align, BORDER
+    if bg:
+        c.fill = fill(bg)
+    return c
+
+
+def class_sheet(wb, m):
+    ws = wb.create_sheet(f'{m.CLASS}반')
     for j, (h, w) in enumerate(zip(HEAD, WIDTH), 1):
-        c = ws.cell(1, j, h)
-        c.font, c.alignment, c.border = Font(name=FONT, bold=True, size=10), CENTER, BORDER
-        c.fill = fill('DDEBF7' if C_C1 <= j < C_C1 + 7 else 'FFF2CC' if j == C_SCORE else 'E7E6E6')
+        cell(ws, 1, j, h, bold=True,
+             bg='DDEBF7' if C_C1 <= j < C_C1 + 7 else 'FFF2CC' if j == C_SCORE else 'E7E6E6')
         ws.column_dimensions[ws.cell(1, j).column_letter].width = w
     ws.row_dimensions[1].height = 32
     r = 2
-    for m in classes:
-        for i, (no, name, case, side, marks, special, note) in enumerate(m.ROWS):
-            top = Side(style='medium', color='404040') if i == 0 and r > 2 else thin
-            vals = [m.CLASS, no, name, case, side] + list(marks) + [None, special or None, None, note or None]
-            for j, v in enumerate(vals, 1):
-                c = ws.cell(r, j, v)
-                c.font = Font(name=FONT, size=10)
-                c.alignment = LEFT if j == len(HEAD) else CENTER
-                c.border = Border(left=thin, right=thin, top=top, bottom=thin)
-            a, b = ws.cell(r, C_C1).coordinate, ws.cell(r, C_C1 + 6).coordinate
-            ws.cell(r, C_CNT).value = f'=COUNTIF({a}:{b},"O")'
-            sp, cnt = ws.cell(r, C_SPECIAL).coordinate, ws.cell(r, C_CNT).coordinate
-            ws.cell(r, C_SCORE).value = f'=IF({sp}="장기결석",2,IF({sp}="미제출",3,{cnt}+3))'
-            ws.cell(r, C_SCORE).font = Font(name=FONT, size=10, bold=True)
-            r += 1
-    last = r - 1
-    rng = f'{ws.cell(2, C_C1).coordinate}:{ws.cell(last, C_C1 + 6).coordinate}'
+    for no, name, case, side, marks, special, note in m.ROWS:
+        vals = [m.CLASS, no, name, case, side] + list(marks) + [None, special or None, None, note or None]
+        for j, v in enumerate(vals, 1):
+            cell(ws, r, j, v, align=LEFT if j == len(HEAD) else CENTER)
+        a, b = ws.cell(r, C_C1).coordinate, ws.cell(r, C_C1 + 6).coordinate
+        ws.cell(r, C_CNT).value = f'=COUNTIF({a}:{b},"O")'
+        sp, cnt = ws.cell(r, C_SPECIAL).coordinate, ws.cell(r, C_CNT).coordinate
+        ws.cell(r, C_SCORE).value = f'=IF({sp}="장기결석",2,IF({sp}="미제출",3,{cnt}+3))'
+        ws.cell(r, C_SCORE).font = Font(name=FONT, size=10, bold=True)
+        r += 1
+    first, last = 2, r - 1
+    col = lambda j: ws.cell(1, j).column_letter
+    S = f'{col(C_SCORE)}{first}:{col(C_SCORE)}{last}'
+
+    # ── 합계 ──
+    r = last + 2
+    cell(ws, r, 1, '합계', bold=True, bg='FFF2CC')
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=5)
+    for k in range(7):
+        j = C_C1 + k
+        cell(ws, r, j, f'=COUNTIF({col(j)}{first}:{col(j)}{last},"O")', bold=True, bg='FFF2CC')
+    cell(ws, r, C_CNT, None, bg='FFF2CC')
+    cell(ws, r, C_SPECIAL, None, bg='FFF2CC')
+    cell(ws, r, C_SCORE, f'=SUM({S})', bold=True, bg='FFF2CC')
+    cell(ws, r, len(HEAD), '← 기준별 칸: 그 기준을 만족한 학생 수 / 점수 칸: 점수 합계', align=LEFT, bg='FFF2CC')
+    r += 1
+    for label, f in [('인원', f'=COUNT({S})'), ('평균', f'=ROUND(AVERAGE({S}),2)'),
+                     ('최고', f'=MAX({S})'), ('최저', f'=MIN({S})')]:
+        cell(ws, r, 1, label, bold=True, bg='F2F2F2')
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=2)
+        cell(ws, r, 3, f, bold=True)
+        r += 1
+    r += 1
+    cell(ws, r, 1, '점수별 인원', bold=True, bg='F2F2F2')
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=2)
+    for k, pt in enumerate(range(10, 1, -1)):
+        cell(ws, r, 3 + k, f'{pt}점', bold=True, bg='F2F2F2')
+        cell(ws, r + 1, 3 + k, f'=COUNTIF({S},{pt})')
+    cell(ws, r + 1, 1, '인원', bold=True, bg='F2F2F2')
+    ws.merge_cells(start_row=r + 1, start_column=1, end_row=r + 1, end_column=2)
+
+    rng = f'{ws.cell(first, C_C1).coordinate}:{ws.cell(last, C_C1 + 6).coordinate}'
     ws.conditional_formatting.add(rng, CellIsRule(operator='equal', formula=['"X"'], fill=fill('F8CBAD')))
-    note_col = ws.cell(1, len(HEAD)).column_letter
-    ws.conditional_formatting.add(f'A2:{note_col}{last}',
-                                  FormulaRule(formula=[f'LEN(${note_col}2)>0'], fill=fill('FFFDE7')))
+    nc = col(len(HEAD))
+    ws.conditional_formatting.add(f'A{first}:{nc}{last}', FormulaRule(formula=[f'LEN(${nc}{first})>0'], fill=fill('FFFDE7')))
     dv = DataValidation(type='list', formula1='"미제출,장기결석"', allow_blank=True)
     ws.add_data_validation(dv)
-    dv.add(f'{ws.cell(2, C_SPECIAL).coordinate}:{ws.cell(last, C_SPECIAL).coordinate}')
+    dv.add(f'{ws.cell(first, C_SPECIAL).coordinate}:{ws.cell(last, C_SPECIAL).coordinate}')
     dv2 = DataValidation(type='list', formula1='"O,X"', allow_blank=True)
     ws.add_data_validation(dv2)
     dv2.add(rng)
     ws.freeze_panes = 'D2'
-    ws.auto_filter.ref = f'A1:{note_col}{last}'
+    ws.auto_filter.ref = f'A1:{nc}{last}'
+    return last - first + 1
+
+
+def main(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    classes = sorted((load(p) for p in glob.glob(os.path.join(here, 'grades_ineq_*.py'))), key=lambda m: m.CLASS)
+    wb = Workbook()
+    wb.remove(wb.active)
+    for m in classes:
+        print(f'{m.CLASS}반 {class_sheet(wb, m)}명')
     wb.save(out)
-    print(f'{last - 1}명 → {out}')
+    print(f'→ {out}')
 
 
 if __name__ == '__main__':
