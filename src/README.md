@@ -22,3 +22,9 @@ python3 src/inequality_notice.py blocks.json && FORM_FONT=함초롬바탕 node s
 FORM_FONT=함초롬바탕 FORM_LINE=130 python3 src/build_hwpx.py 1학년_통합사회_사회불평등_수행평가지.hwpx inequality        # src 폴더에서 실행
 FORM_FONT=함초롬바탕 FORM_LINE=130 python3 src/build_hwpx.py 1학년_통합사회_사회불평등_안내문.hwpx inequality_notice     # src 폴더에서 실행
 ```
+
+사회 불평등 수행평가 채점표 (반별 판정: `grading/grades_ineq_<반>반.py`, 학생 정보라 저장소 제외):
+
+```bash
+python3 grading/build_inequality.py 사회불평등_수행평가_채점표.xlsx
+```
