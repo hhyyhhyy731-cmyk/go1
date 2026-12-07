@@ -12,6 +12,7 @@ from openpyxl.utils import get_column_letter as L
 from openpyxl.worksheet.datavalidation import DataValidation
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grades_hyeondae1 as G1  # noqa: E402
 import grades_hyeondae2 as G  # noqa: E402
 import roster_2_hyeondae as R  # noqa: E402
 
@@ -77,11 +78,24 @@ def main_sheet(wb):
         ws.cell(r, C_NAME, name)
         for col in list(range(C_P, C_P + 6)) + [C_PSP, C_DSP]:
             ws.cell(r, col).fill = fill(FILL_IN)
+        p12, p3 = G1.P12.get(name), G1.P3.get(name)
+        miss = {}
+        if p12 is not None or p3 is not None:
+            miss = {**(p12 or {}), **(p3 or {})}
+            for k in range(6):
+                ws.cell(r, C_P + k, 'X' if k + 1 in miss else 'O')
         p = f'{L(C_P)}{r}:{L(C_P + 5)}{r}'
         ws.cell(r, C_PCNT, f'=IF(COUNTA({p})=0,"",COUNTIF({p},"O"))')
         # 6개 30 … 1개 15, 0개·미제출 12, 장기결석 11
         ws.cell(r, C_PSCORE, f'=IF({L(C_PSP)}{r}="장기결석",11,IF({L(C_PCNT)}{r}="","",{L(C_PCNT)}{r}*3+12))')
         reasons, note = [], []
+        for k in sorted(miss):
+            reasons.append(f'[평가1-{CIRCLED[k - 1]}] {miss[k]} (-3)')
+        if p12 is None and p3 is not None:
+            note.append('페임랩1·2 활동지 미제출(제출한 페임랩3으로만 판단)')
+        if p3 is None and p12 is not None:
+            note.append('페임랩3 논술 미제출(제출한 페임랩1·2로만 판단)')
+        note += G1.SRC.get(name, [])
         if g:
             s, a, ar, b, br, page = g
             ws.cell(r, C_SET, s)
@@ -94,19 +108,20 @@ def main_sheet(wb):
                 reasons.append(f'[평가2-①] {ar} (-{10 - a})')
             if br:
                 reasons.append(f'[평가2-②] {br} (-{10 - b})')
-            note.append(f'답안 PDF {page}쪽')
+            note.append(f'평화 논술 {page}쪽')
         ws.cell(r, C_DSCORE, f'=IF({L(C_DSP)}{r}="장기결석",7,IF(COUNT({L(C_A)}{r}:{L(C_B)}{r})=0,"",'
                              f'{L(C_A)}{r}+{L(C_B)}{r}))')
         ws.cell(r, C_TOTAL, f'=IF(OR({L(C_PSCORE)}{r}="",{L(C_DSCORE)}{r}=""),"",{L(C_PSCORE)}{r}+{L(C_DSCORE)}{r})')
         ws.cell(r, C_REASON, '\n'.join(reasons))
-        ws.cell(r, C_NOTE, ', '.join(note))
+        ws.cell(r, C_NOTE, '\n'.join(note))
         for col in range(1, LAST + 1):
             c = ws.cell(r, col)
             c.border = BORDER
             c.font = font(bold=col in (C_TOTAL, C_PSCORE, C_DSCORE))
             c.alignment = LEFT if col in (C_REASON, C_NOTE) else CENTER
-        if len(reasons) > 1:
-            ws.row_dimensions[r].height = 30
+        lines = max(len(reasons), len(note), 1)
+        if lines > 1:
+            ws.row_dimensions[r].height = 15 * lines + 4
     last = first + len(rows) - 1
 
     avg = last + 1
@@ -133,7 +148,7 @@ def main_sheet(wb):
                                   CellIsRule(operator='lessThan', formula=['10'], fill=red))
 
     widths = {C_ROOM: 8, C_CLS: 4, C_NO: 5, C_NAME: 8, C_PCNT: 5, C_PSP: 8, C_PSCORE: 6, C_SET: 5,
-              C_A: 9, C_B: 9, C_DSP: 8, C_DSCORE: 6, C_TOTAL: 7, C_REASON: 75, C_NOTE: 22}
+              C_A: 9, C_B: 9, C_DSP: 8, C_DSCORE: 6, C_TOTAL: 7, C_REASON: 80, C_NOTE: 40}
     for col in range(1, LAST + 1):
         ws.column_dimensions[L(col)].width = widths.get(col, 4)
     ws.row_dimensions[1].height = 22
@@ -154,7 +169,7 @@ def guide_sheet(wb):
         ('', False),
         ('■ 입력 방법', True),
         ('· 연노랑 칸만 입력하면 충족 수·점수·총점이 자동 계산됩니다.', False),
-        ('· 평가 1: 기준 ①~⑥ 칸에 O 또는 X 입력 (아직 비어 있으면 점수·총점이 빈칸으로 표시됨).', False),
+        ('· 평가 1: 페임랩1·2 활동지와 페임랩3 논술을 보고 ①~⑥에 O/X를 넣어 두었습니다. 고치면 점수가 바로 바뀝니다.', False),
         ('· 평가 2: ①, ② 칸 점수(10/8/6/4)를 고치면 합계가 바뀝니다. 감점 사유 칸은 직접 고쳐 주세요.', False),
         ('· 장기 미인정 결석 미응시자는 각 평가의 ‘처리’ 칸에서 장기결석 선택 → 평가 1은 11점, 평가 2는 7점.', False),
         ('', False),
@@ -165,6 +180,10 @@ def guide_sheet(wb):
         ('④ 정의로운 사회 모델 모색을 위해 청중을 고려한 적절한 질문지 작성', False),
         ('⑤ 자신의 주장을 담은 대본을 숙지하여 시선을 맞추며 효과적으로 전달', False),
         ('⑥ 전문용어를 지양하고 비판적·합리적 발화로 설득력 있게 전달', False),
+        ('  → 활동지 대응: ①페임랩1 롤스·노직·왈처 정리표  ②페임랩2 분배 상황 선택·이유  ③페임랩2 정의의 3원칙', False),
+        ('     ④페임랩1 고민되는 질문  ⑤페임랩3 주장이 분명한 서론·본론·결론 구조  ⑥페임랩3 분배 정의 사상을 근거로 한 설득', False),
+        ('  → 한 활동지만 낸 학생은 낸 활동지로만 판단(안 낸 활동지 기준은 감점하지 않음, 확인 사항 칸에 표시).', False),
+        ('  → ⑤는 원고지 반 쪽 안팎으로 구조가 없을 때, ⑥은 분량이 1쪽 안팎이면서 사상가를 근거로 쓰지 않았을 때만 감점.', False),
         ('', False),
         ('■ 평가 2. 평화 논술 (요소 ① + 요소 ②, 각 10/8/6/4점)', True),
         ('① 진로 연계 개요서 = 논제 1(제시문 사상가 칸트·갈퉁·모겐소의 평화관 정리) + 논제 3(정책·윤리 전문가로서의 해결 방안)', False),
