@@ -4,3 +4,5 @@ grading/grades_*.py
 __pycache__/
 원본확인_목록*
 *_업로드.xlsx
+grading/roster_*.py
+grading/원본/
