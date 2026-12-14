@@ -108,7 +108,8 @@ for b in blocks:
                    for r in b['rows']],
                   [r['h'] for r in b['rows']])
     elif k == 'grid':
-        add_table(b['widths'], b['rows'])
+        hs = [max((cl.get('h') or 0) for cl in row) or None for row in b['rows']]
+        add_table(b['widths'], b['rows'], hs if any(hs) else None)
     elif k == 'lined':
         cw = round(b['crit_w'] * MM)
         rows = [[dict(lines=[dict(t=b['head'], size=8, color='7F7F7F', italic=True)], fill='F2F2F2'),
