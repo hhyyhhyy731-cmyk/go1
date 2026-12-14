@@ -74,7 +74,7 @@ for (const b of blocks) {
         { lines: r.guide ? [{ t: r.guide, size: 8, color: '7F7F7F', italic: true }] : [], top: true },
       ]), b.rows.map(r => r.h)));
       break;
-    case 'grid': out.push(table(scale(b.widths), b.rows)); break;
+    case 'grid': out.push(table(scale(b.widths), b.rows, b.rows.map(r => Math.max(0, ...r.map(c => c.h || 0)) || undefined))); break;
     case 'lined': {
       const cw = Math.round(b.crit_w * MM), ws = [W - cw, cw];
       const thin = { style: BorderStyle.SINGLE, size: 4, color: 'A6A6A6' };
